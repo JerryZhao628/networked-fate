@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Networked Fate</title>
+
+
+
+<style>
+  :root{
+    --bg1:#0c0b14;
+    --bg2:#03030a;
+    --gold: rgba(212,175,55,.75);
+    --gold2: rgba(212,175,55,.25);
+    --ink: #14121a;
+    --paper: #f3eee3;
+    --goldBright: rgba(212,175,55,.95);
+    --goldDark: rgba(170,120,25,.55);
+
+  }
+
+  body{
+    margin:0;
+    height:100vh;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    background: radial-gradient(circle at center, var(--bg1) 0%, var(--bg2) 70%);
+    font-family: "Times New Roman", Georgia, serif;
+  }
+
+  /* 让卡牌更像塔罗：竖版比例 */
+  .stage{
+    width:min(380px, 86vw);
+    aspect-ratio: 3 / 5;
+    perspective: 1200px;
+  }
+
+  .card{
+    width:100%;
+    height:100%;
+    position:relative;
+  }
+
+  /* 关键：3D 翻转容器 */
+  .inner{
+    width:100%;
+    height:100%;
+    position:absolute;
+    inset:0;
+    transform-style: preserve-3d;
+    transition: transform 900ms cubic-bezier(.2,.8,.2,1);
+  }
+
+  /* 初始显示牌背；翻开时旋转 180 */
+  .card.flipped .inner{
+    transform: rotateY(180deg);
+  }
+
+  /* 关键：两面都要 hidden，否则会看到镜像字 */
+  .face{
+    position:absolute;
+    inset:0;
+    border-radius:22px;
+    backface-visibility: hidden;   /* ✅ 修复镜像 */
+    -webkit-backface-visibility: hidden;
+    overflow:hidden;
+    box-shadow: 0 40px 120px rgba(0,0,0,.85);
+  }
+/* === 烫金边框：适用于正反两面，翻转后也清晰 === */
+.face{
+  position:absolute;
+  inset:0;
+  border-radius:22px;
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+  overflow:hidden;
+  box-shadow: 0 40px 120px rgba(0,0,0,.85);
+}
+
+/* 外层金边（带渐变与微光） */
+.face::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:22px;
+  padding:2px;                 /* 金边厚度：想更明显就改 2.5px 或 3px */
+  background: linear-gradient(145deg,
+    rgba(255,255,255,.55),
+    var(--goldBright) 18%,
+    var(--goldDark) 55%,
+    rgba(255,255,255,.35)
+  );
+  /* 只显示边框区域（中间镂空） */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask-composite: exclude;
+
+  /* 烫金的“边缘光” */
+  filter: drop-shadow(0 0 8px rgba(212,175,55,.18))
+          drop-shadow(0 0 2px rgba(212,175,55,.25));
+  pointer-events:none;
+}
+
+/* 内侧的细金线（更像塔罗双线框） */
+.face::after{
+  content:"";
+  position:absolute;
+  inset:18px;
+  border-radius:16px;
+  border:1px solid rgba(212,175,55,.28);
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.08) inset,
+    0 0 18px rgba(212,175,55,.08);
+  pointer-events:none;
+}
+
+  /* ===== 牌背（先看到它） ===== */
+  .card-back{
+    background:
+      radial-gradient(circle at 50% 45%, rgba(212,175,55,.18), rgba(0,0,0,0) 55%),
+      radial-gradient(circle at 50% 45%, rgba(212,175,55,.08), rgba(0,0,0,0) 75%),
+      linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02)),
+      radial-gradient(circle at center, #10101a 0%, #05050b 75%);
+    
+  }
+
+  /* 牌背花纹（像塔罗背面） */
+  .back-pattern{
+    position:absolute;
+    inset:18px;
+    border-radius:16px;
+    border:1px solid rgba(212,175,55,.22);
+  }
+  .back-pattern:before{
+    content:"";
+    position:absolute;
+    inset:12px;
+    border-radius:12px;
+    border:1px solid rgba(212,175,55,.18);
+  }
+  .moire{
+    position:absolute;
+    inset:-40%;
+    background:
+      repeating-linear-gradient(45deg,
+        rgba(212,175,55,.12) 0px,
+        rgba(212,175,55,.12) 2px,
+        rgba(0,0,0,0) 6px,
+        rgba(0,0,0,0) 12px
+      );
+    opacity:.22;
+    transform: rotate(12deg);
+    filter: blur(.2px);
+  }
+  .sigil-ring{
+    position:absolute;
+    left:50%;
+    top:50%;
+    width:56%;
+    aspect-ratio:1/1;
+    transform: translate(-50%,-50%);
+    border-radius:999px;
+    border:1px solid rgba(212,175,55,.28);
+    box-shadow: 0 0 0 10px rgba(212,175,55,.06) inset;
+  }
+  .sigil-dot{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform: translate(-50%,-50%);
+    color: rgba(212,175,55,.85);
+    font-size:18px;
+    letter-spacing:6px;
+  }
+  .back-text{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform: translate(-50%, calc(-50% + 92px));
+    color: rgba(255,255,255,.75);
+    font-size:18px;
+  }
+  .back-sub{
+    margin-top:10px;
+    font-size:12px;
+    letter-spacing:.6px;
+    opacity:.65;
+  }
+  .back-title{
+    position:absolute;
+    left:50%;
+    top:50%;
+    transform: translate(-50%, calc(-50% - 96px));
+    color: rgba(255,255,255,.8);
+    font-size:14px;
+    letter-spacing:4px;
+  }
+
+  /* ===== 正面（翻开后看到） ===== */
+  .card-front{
+    transform: rotateY(180deg); /* ✅ 关键：正面先反转，翻开后才是正的 */
+    background:
+      radial-gradient(circle at 30% 18%, rgba(255,255,255,.85), rgba(255,255,255,.55) 45%, rgba(245,238,224,.96) 78%),
+      linear-gradient(180deg, rgba(255,255,255,.32), rgba(255,255,255,.08));
+    
+  }
+
+  .front-innerline{
+    position:absolute;
+    inset:18px;
+    border-radius:16px;
+    border:1px solid rgba(212,175,55,.28);
+    pointer-events:none;
+  }
+
+  .front-content{
+    position:absolute;
+    inset:0;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    padding:56px 40px 48px;
+    color: var(--ink);
+  }
+
+  .minor{
+    font-size:14px;
+    letter-spacing:3px;
+    text-transform:uppercase;
+    opacity:.85;
+    margin-bottom:18px;
+  }
+
+  .major{
+    font-size:26px;              /* “阿卡那式命名”更大 */
+    font-weight:700;
+    letter-spacing:1px;
+    margin-bottom:26px;
+  }
+
+ 
+
+  .stars{
+    margin-top:24px;
+    color: rgba(212,175,55,.75);
+    letter-spacing:8px;
+    font-size:16px;
+  }
+
+  /* 轻微抖动呼吸，让“牌背”更像真的 */
+  .card:not(.flipped) .sigil-ring{
+    animation: breathe 2.4s ease-in-out infinite;
+  }
+  @keyframes breathe{
+    0%,100%{ transform: translate(-50%,-50%) scale(1); opacity:.95; }
+    50%{ transform: translate(-50%,-50%) scale(1.02); opacity:1; }
+   } 
+  
+  
+  
+  /* ✅ 正面内圈线更清晰（只影响正面） */
+.card-front::after{
+  inset: 18px;
+  border: 1.4px solid rgba(212,175,55,.55);
+  box-shadow:
+    0 0 0 1px rgba(0,0,0,.12) inset,
+    0 0 18px rgba(212,175,55,.18);
+}
+
+/* ✅ 手机自适应字号，避免文字超出卡牌 */
+#msg{
+  font-size: clamp(22px, 5.2vw, 34px);
+  line-height: 1.18;
+  max-width: 16ch;
+  overflow-wrap: break-word;
+}
+.concept{
+  margin-top:14px;
+  font-size:11px;
+  letter-spacing:1.2px;
+  text-transform:uppercase;
+  opacity:.55;
+  font-style:italic;
+}
+
+
+</style>
+
+</head>
+
+<body>
+  <div class="stage">
+    <div class="card" id="tarot">
+      <div class="inner">
+
+        <!-- BACK (first seen) -->
+        <div class="face card-back">
+          <div class="moire"></div>
+          <div class="back-pattern"></div>
+          <div class="sigil-ring"></div>
+          <div class="sigil-dot">✦</div>
+          <div class="back-title">NETWORKED FATE</div>
+          <div class="back-text">
+            Tap to reveal
+            <div class="back-sub">Waiting for phone trigger…</div>
+          </div>
+        </div>
+
+        <!-- FRONT (revealed) -->
+        <div class="face card-front">
+        
+        <div class="front-innerline"></div>
+        <div class="front-content">
+
+            <div class="minor" id="arcanaTitle">XII · THE NETWORK</div>
+
+
+            <div class="major">NETWORKED FATE</div>
+            <div id="msg">…</div>
+            <div class="stars">✦ ✧ ✦</div>
+            <div class="concept">Synchronized trigger. Divergent fate.</div>
+
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+<script>
+  // WebSocket: receive phone trigger and reveal a sentence
+  const tarot = document.getElementById("tarot");
+  const msgEl = document.getElementById("msg");
+  const arcanaEl = document.getElementById("arcanaTitle");
+ 
+const arcana = [
+"0 · THE FOOL",
+"I · THE MAGICIAN",
+"II · THE HIGH PRIESTESS",
+"III · THE EMPRESS",
+"IV · THE EMPEROR",
+"V · THE HIEROPHANT",
+"VI · THE LOVERS",
+"VII · THE CHARIOT",
+"VIII · STRENGTH",
+"IX · THE HERMIT",
+"X · WHEEL OF FORTUNE",
+"XI · JUSTICE",
+"XII · THE HANGED MAN",
+"XIII · DEATH",
+"XIV · TEMPERANCE",
+"XV · THE DEVIL",
+"XVI · THE TOWER",
+"XVII · THE STAR",
+"XVIII · THE MOON",
+"XIX · THE SUN",
+"XX · JUDGEMENT",
+"XXI · THE WORLD"
+];
+
+  const fates = [
+  "You step forward before the signal is clear.",
+  "You shape reality with what you choose to send.",
+  "Silence holds more data than speech.",
+  "Creation begins in unseen layers.",
+  "Authority stabilizes the unstable system.",
+  "Tradition encodes invisible protocols.",
+  "Connection rewrites your direction.",
+  "Movement accelerates shared momentum.",
+  "Strength is staying connected under pressure.",
+  "Solitude reveals hidden bandwidth.",
+  "Fortune loops through unseen cycles.",
+  "Balance is a negotiated algorithm.",
+  "Suspension reveals another perspective.",
+  "Transformation requires deletion.",
+  "Harmony restores corrupted flow.",
+  "Attachment binds you to the grid.",
+  "Collapse exposes fragile structures.",
+  "Hope signals across distance.",
+  "Illusion flickers in reflected light.",
+  "Clarity burns through the noise.",
+  "Judgement calls you to respond.",
+  "Completion reconnects you to the whole."
+];
+
+
+  function pickCard(){
+  const i = Math.floor(Math.random() * Math.min(arcana.length, fates.length));
+  return { arc: arcana[i], text: fates[i] };
+}
+
+
+
+  // 关键：index.html 必须监听 ws.onmessage，然后翻牌 + 更新文字
+  const ws = new WebSocket("ws://" + location.host);
+
+  let ignoreNextWS = false;
+  function flipToggleAndMaybeReveal(){
+  const isFlipped = tarot.classList.contains("flipped");
+
+  if(isFlipped){
+    // 现在是正面 → 翻回背面
+    tarot.classList.remove("flipped");
+  }else{
+    // 现在是背面 → 翻到正面，并抽一张新牌
+    const card = pickCard();
+    msgEl.innerText = card.text;
+    arcanaEl.innerText = card.arc;
+
+    tarot.classList.add("flipped");
+  }
+
+}
+
+
+
+
+// 收到别的设备消息 → 同步翻面（背面↔正面）
+ws.onmessage = () => {
+  if(ignoreNextWS){
+    ignoreNextWS = false;
+    return;
+  }
+  flipToggleAndMaybeReveal();
+};
+
+// 本机点击 → 先本机翻面，再广播给其它设备
+tarot.addEventListener("click", () => {
+  flipToggleAndMaybeReveal();
+  ignoreNextWS = true;
+  try{ ws.send("flip"); }catch(e){}
+});
+
+
+
+
+
+</script>
+</body>
+</html>
