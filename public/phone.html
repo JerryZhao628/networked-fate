@@ -55,7 +55,7 @@
     const statusEl = document.getElementById("status");
     const hintEl = document.getElementById("hint");
 
-    // 和你之前一致：ws:// + 当前 host
+   // Same logic as before: use current host to build WebSocket URL
     const wsUrl = "ws://" + location.host;
     hintEl.textContent = "WS: " + wsUrl;
 
@@ -95,7 +95,7 @@
         setStatus("Not connected yet");
         return;
       }
-      ws.send("reveal");      // ✅ 关键：一定发出去
+      ws.send("reveal");      // Key: must send the message
       setStatus("Sent ✓", true);
       setTimeout(() => setStatus("Connected ✓", true), 400);
     };
